@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HCI L1 Underwriting — Rent Comp Automation (Prototype)</title>
+<style>
+  :root{
+    --bg:#0f1419; --panel:#fff; --ink:#1a2230; --muted:#6b7787; --line:#e3e8ef;
+    --accent:#2f6df6; --accent-soft:#eaf1ff; --good:#10916b; --good-soft:#e6f6ef;
+    --warn:#b8860b; --warn-soft:#fdf4dd; --bad:#c0392b; --bad-soft:#fde8e5;
+    --reno:#10916b; --classic:#8a6d3b; --excel:#107c41;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+       color:var(--ink);background:#eef1f5;font-size:14px;line-height:1.45}
+  h1,h2,h3,h4{margin:0;font-weight:650}
+  button{font-family:inherit;cursor:pointer}
+  a{color:var(--accent);text-decoration:none}
+
+  /* top bar */
+  .topbar{display:flex;align-items:center;gap:16px;padding:10px 18px;background:var(--bg);color:#fff}
+  .topbar .logo{font-weight:750;letter-spacing:.2px}
+  .topbar .tag{font-size:11px;background:#26303d;color:#aeb9c7;padding:3px 8px;border-radius:20px}
+  .topbar .spacer{flex:1}
+  .modetoggle{display:flex;background:#26303d;border-radius:9px;padding:3px}
+  .modetoggle button{background:transparent;border:0;color:#aeb9c7;padding:7px 14px;border-radius:7px;font-size:13px;font-weight:600}
+  .modetoggle button.active{background:var(--accent);color:#fff}
+  .modetoggle button.active.excel{background:var(--excel)}
+
+  .protobanner{background:var(--warn-soft);color:#7a5b00;border-bottom:1px solid #f0e2b8;
+       padding:6px 18px;font-size:12px;text-align:center}
+  .protobanner b{font-weight:700}
+
+  .stage{padding:18px;max-width:1180px;margin:0 auto}
+
+  /* ===== WEB APP MODE ===== */
+  .app{display:grid;grid-template-columns:210px 1fr;gap:18px}
+  .sidenav{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;height:max-content}
+  .sidenav .nav-h{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:14px 0 6px}
+  .sidenav .nav-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;color:var(--ink);font-weight:550;cursor:pointer}
+  .sidenav .nav-item:hover{background:#f3f6fb}
+  .sidenav .nav-item.active{background:var(--accent-soft);color:var(--accent)}
+  .sidenav .nav-item .dot{width:7px;height:7px;border-radius:50%;background:var(--muted)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+  .card .hd{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+  .card .hd h3{font-size:15px}
+  .card .bd{padding:16px}
+
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);font-size:13px}
+  th{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);font-weight:600}
+  tr.clickable:hover{background:#f7f9fc;cursor:pointer}
+
+  .pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:650}
+  .pill.pending{background:var(--warn-soft);color:var(--warn)}
+  .pill.ready{background:var(--good-soft);color:var(--good)}
+  .pill.draft{background:#eef1f5;color:var(--muted)}
+  .badge{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700}
+  .badge.reno{background:var(--good-soft);color:var(--reno)}
+  .badge.classic{background:#f3ecdd;color:var(--classic)}
+  .badge.unclear{background:#eef1f5;color:var(--muted)}
+
+  .crumbs{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;margin-bottom:12px}
+  .crumbs b{color:var(--ink)}
+  .btn{background:var(--accent);color:#fff;border:0;padding:9px 15px;border-radius:8px;font-weight:600;font-size:13px}
+  .btn.ghost{background:#fff;color:var(--accent);border:1px solid var(--accent)}
+  .btn.sm{padding:6px 11px;font-size:12px}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+
+  .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:0}
+  .tabs button{background:none;border:0;padding:11px 16px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;font-size:13px}
+  .tabs button.active{color:var(--accent);border-bottom-color:var(--accent)}
+
+  .kv{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .kv .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+  .kv .v{font-size:18px;font-weight:700;margin-top:2px}
+
+  /* search config */
+  .cfg{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;align-items:end}
+  .cfg label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);margin-bottom:5px}
+  .cfg input[type=range]{width:100%}
+  .cfg select,.cfg input[type=number]{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:7px;font-size:13px}
+  .rangeval{font-weight:700}
+
+  /* comp cards */
+  .compgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+  .comp{border:1px solid var(--line);border-radius:11px;overflow:hidden;background:#fff;transition:.15s}
+  .comp.accepted{border-color:var(--good);box-shadow:0 0 0 1px var(--good)}
+  .comp.rejected{opacity:.5}
+  .comp .photo{height:120px;position:relative;display:flex;align-items:center;justify-content:center}
+  .comp .photo .reno{background:linear-gradient(135deg,#cfeede,#a9dcc4)}
+  .comp .photo svg{opacity:.55}
+  .comp .photo .ph-badge{position:absolute;top:8px;left:8px}
+  .comp .photo .ph-conf{position:absolute;top:8px;right:8px;background:rgba(255,255,255,.9);border-radius:6px;padding:2px 7px;font-size:10px;font-weight:700;color:var(--muted)}
+  .comp .body{padding:12px}
+  .comp .body .nm{font-weight:700;font-size:14px}
+  .comp .body .sub{color:var(--muted);font-size:12px;margin-bottom:8px}
+  .comp .grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:12px;margin-bottom:8px}
+  .comp .grid2 span{color:var(--muted)}
+  .comp .grid2 b{float:right}
+  .comp .flag{background:var(--warn-soft);color:#7a5b00;font-size:11px;padding:6px 8px;border-radius:7px;margin-bottom:8px}
+  .comp .acts{display:flex;gap:6px}
+  .comp .acts button{flex:1;border-radius:7px;border:1px solid var(--line);background:#fff;padding:7px;font-weight:650;font-size:12px}
+  .comp .acts .acc.on{background:var(--good);color:#fff;border-color:var(--good)}
+  .comp .acts .rej.on{background:var(--bad);color:#fff;border-color:var(--bad)}
+  .src{font-size:11px;color:var(--muted);margin-top:8px;display:block}
+
+  .statwrap{display:grid;grid-template-columns:1.3fr 1fr;gap:16px}
+  .premium{background:linear-gradient(135deg,#0f1419,#1d2735);color:#fff;border-radius:12px;padding:18px}
+  .premium .lab{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#9fb0c4}
+  .premium .big{font-size:40px;font-weight:800;line-height:1.1;margin:6px 0}
+  .premium .row{display:flex;justify-content:space-between;border-top:1px solid #2a3545;padding:8px 0;font-size:13px}
+  .premium .row span{color:#9fb0c4}
+
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;
+       padding:11px 18px;border-radius:9px;font-size:13px;opacity:0;transition:.3s;pointer-events:none;z-index:50}
+  .toast.show{opacity:1}
+
+  /* spinner */
+  .searching{display:flex;align-items:center;gap:12px;padding:26px;color:var(--muted);font-size:13px}
+  .spin{width:18px;height:18px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp 0.8s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .stepline{font-size:12px;color:var(--muted);padding:4px 0}
+  .stepline.done{color:var(--good)}
+
+  /* ===== EXCEL COPILOT MODE ===== */
+  .excelwrap{display:grid;grid-template-columns:1fr 340px;gap:0;border:1px solid #c5ccd6;border-radius:10px;overflow:hidden;background:#fff;min-height:560px}
+  .xl-main{display:flex;flex-direction:column}
+  .xl-ribbon{background:var(--excel);color:#fff;padding:7px 14px;font-size:12px;display:flex;gap:16px;align-items:center}
+  .xl-ribbon .name{font-weight:700}
+  .xl-ribbon .chip{background:rgba(255,255,255,.18);padding:2px 8px;border-radius:5px}
+  .xl-formula{display:flex;align-items:center;gap:8px;padding:5px 10px;border-bottom:1px solid #d7dde6;background:#f7f9fb;font-size:12px;color:var(--muted)}
+  .xl-formula .cell{border:1px solid #d7dde6;background:#fff;border-radius:4px;padding:3px 8px;width:54px;text-align:center}
+  .xl-grid-scroll{flex:1;overflow:auto}
+  table.xl{border-collapse:collapse;width:100%;font-size:12px;font-variant-numeric:tabular-nums}
+  table.xl th,table.xl td{border:1px solid #dde3ea;padding:5px 8px;white-space:nowrap}
+  table.xl thead th{background:#f1f4f8;position:sticky;top:0;color:var(--muted);font-weight:600}
+  table.xl td.rownum,table.xl th.rownum{background:#f1f4f8;color:#9aa5b3;text-align:center;width:30px;font-weight:600}
+  table.xl tr.in td:not(.rownum){background:#fff;animation:rowin .5s ease}
+  @keyframes rowin{from{background:#dff3e8}to{background:#fff}}
+  table.xl .num{text-align:right}
+  table.xl .reno-c{color:var(--reno);font-weight:700}
+  table.xl .classic-c{color:var(--classic);font-weight:700}
+  .xl-summary{padding:10px 14px;border-top:2px solid #c5ccd6;background:#fbfdff}
+  .xl-summary h4{font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);margin-bottom:6px}
+  .xl-sheettabs{display:flex;gap:2px;padding:5px 8px;background:#eef1f5;border-top:1px solid #d7dde6}
+  .xl-sheettabs button{background:#dde3ea;border:0;border-radius:5px 5px 0 0;padding:5px 12px;font-size:12px;font-weight:600;color:var(--muted)}
+  .xl-sheettabs button.active{background:#fff;color:var(--excel)}
+
+  .copilot{background:#f7f9fb;border-left:1px solid #d7dde6;display:flex;flex-direction:column}
+  .copilot .cp-h{padding:12px 14px;border-bottom:1px solid #e3e8ef;font-weight:700;display:flex;align-items:center;gap:8px}
+  .copilot .cp-h .sparkle{width:18px;height:18px;background:var(--accent);border-radius:5px;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:11px}
+  .cp-body{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+  .msg{padding:9px 11px;border-radius:10px;font-size:12.5px;max-width:92%}
+  .msg.user{background:var(--accent);color:#fff;align-self:flex-end;border-bottom-right-radius:3px}
+  .msg.bot{background:#fff;border:1px solid var(--line);align-self:flex-start;border-bottom-left-radius:3px}
+  .msg.bot .step{padding:2px 0;color:var(--muted)}
+  .msg.bot .step.done{color:var(--good)}
+  .cp-input{padding:10px;border-top:1px solid #e3e8ef;display:flex;gap:6px}
+  .cp-input input{flex:1;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12.5px}
+  .cp-input button{background:var(--accent);border:0;color:#fff;border-radius:8px;padding:0 14px;font-weight:700}
+  .cp-suggest{font-size:11px;color:var(--muted);padding:0 12px 10px}
+  .cp-suggest button{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:6px;font-size:12px;color:var(--ink)}
+
+  .note{font-size:12px;color:var(--muted);margin-top:12px;padding:10px 12px;background:#fff;border:1px dashed var(--line);border-radius:9px}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <span class="logo">HCI · L1 Underwriter</span>
+  <span class="tag">PROTOTYPE</span>
+  <div class="spacer"></div>
+  <div class="modetoggle">
+    <button id="mode-web" class="active" onclick="setMode('web')">Separate Web App</button>
+    <button id="mode-excel" class="excel" onclick="setMode('excel')">Excel Copilot</button>
+  </div>
+</div>
+<div class="protobanner"><b>Mockup only.</b> No AI/LLM is running — all comps, photos, and "searches" are hard-coded dummy data to explore the workflow &amp; form factor. Subject property: <b>Broadmoor</b> (illustrative).</div>
+
+<div class="stage">
+
+<!-- ============ WEB APP MODE ============ -->
+<div id="view-web">
+  <div class="app">
+    <div class="sidenav">
+      <div style="font-weight:700;font-size:13px">Workspace</div>
+      <div class="nav-h">Pipeline</div>
+      <div class="nav-item active" id="nav-deals" onclick="goDashboard()"><span class="dot" style="background:var(--accent)"></span> New analysis</div>
+      <div class="nav-item" id="nav-library" onclick="toast('Comp library — not in this prototype')"><span class="dot"></span> Comp library</div>
+      <div class="nav-item" id="nav-settings" onclick="toast('Settings — not in this prototype')"><span class="dot"></span> Settings</div>
+      <div class="nav-h">This deal</div>
+      <div class="nav-item" id="nav-deal" style="display:none" onclick="openDeal()"><span class="dot" style="background:var(--good)"></span> Broadmoor</div>
+    </div>
+
+    <div>
+      <!-- V1 entry: subject property -> comps (NO dashboard) -->
+      <div id="web-dashboard">
+        <div class="card">
+          <div class="hd"><h3>New rent-comp analysis</h3><span class="pill ready" style="margin-left:8px">V1</span></div>
+          <div class="bd">
+            <div class="cfg" style="grid-template-columns:2.4fr 1fr 1fr">
+              <div><label>Subject property</label><input type="text" id="subjaddr" style="width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:7px;font-size:13px" value="Broadmoor Apartments — 1450 S Power Rd, Mesa, AZ"></div>
+              <div><label>Unit type</label><select><option>2 BR / 2 BA</option><option>1 BR / 1 BA</option><option>3 BR / 2 BA</option></select></div>
+              <div><button class="btn" onclick="startV1()">Find rent comps →</button></div>
+            </div>
+            <div class="note" style="margin-top:14px"><b>V1 entry point — no deal dashboard, no document store.</b> Josh enters a subject property and goes straight to comps. Subject in-place rents are pasted from his rent roll (or pre-filled by V2 extraction later). Deal-tracking lives in Excel/SharePoint where it does today.</div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:16px;opacity:.5">
+          <div class="hd"><h3>Deal pipeline</h3><span class="pill draft" style="margin-left:8px">Phase 2 — NOT in V1</span></div>
+          <div class="bd" style="padding:0">
+            <table>
+              <thead><tr><th>Property</th><th>Market</th><th>Units</th><th>Status</th><th>Updated</th></tr></thead>
+              <tbody>
+                <tr><td><b>Broadmoor Apartments</b></td><td>Mesa, AZ</td><td>220</td><td><span class="pill pending">Comps pending</span></td><td>Apr 20, 2026</td></tr>
+                <tr><td>Sundance Ridge</td><td>Tucson, AZ</td><td>312</td><td><span class="pill ready">Ready for review</span></td><td>Apr 18, 2026</td></tr>
+                <tr><td>Easton Park</td><td>Austin, TX</td><td>188</td><td><span class="pill draft">Extraction in progress</span></td><td>Apr 17, 2026</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="note">A pipeline/deal-management view is illustrative only — explicitly deferred to Phase 2. V1 starts at "subject property → comps."</div>
+      </div>
+
+      <!-- deal workspace -->
+      <div id="web-deal" style="display:none">
+        <div class="crumbs"><a onclick="goDashboard()" style="cursor:pointer">New analysis</a> › <b>Broadmoor Apartments</b> · Mesa, AZ · 220 units</div>
+        <div class="card">
+          <div class="tabs">
+            <button class="active" data-tab="comps" onclick="webTab('comps')">Rent Comps</button>
+            <button data-tab="summary" onclick="webTab('summary')">Summary <span id="acc-count" style="color:var(--good)"></span></button>
+          </div>
+
+          <!-- comps -->
+          <div class="bd tabpane" data-pane="comps" style="display:none">
+            <div class="card" style="margin-bottom:16px">
+              <div class="hd"><h3 style="font-size:13px">Subject baseline (in-place)</h3></div>
+              <div class="bd">
+                <div class="cfg" style="grid-template-columns:1fr 1fr 2.6fr">
+                  <div><label>2BR in-place rent ($/mo)</label><input type="number" id="subjrent" value="1275" oninput="syncSubject()"></div>
+                  <div><label>Avg sqft</label><input type="number" id="subjsqft" value="950" oninput="syncSubject()"></div>
+                  <div style="display:flex;align-items:flex-end"><div class="note" style="margin:0">Josh enters this from his <b>rent roll</b> (V1 = manual; V2 auto-fills from rent-roll extraction). The agent never finds the subject's in-place rent online — it's the baseline the premium is measured against.</div></div>
+                </div>
+              </div>
+            </div>
+            <div class="card" style="margin-bottom:16px;background:#fafbfd">
+              <div class="hd"><h3 style="font-size:13px">Comp search — what the agent pulls online</h3></div>
+              <div class="bd">
+                <div class="cfg">
+                  <div><label>Search radius — <span class="rangeval" id="radv">3</span> mi</label><input type="range" min="1" max="5" value="3" id="radius" oninput="document.getElementById('radv').textContent=this.value"></div>
+                  <div><label>Vintage tolerance — ±<span class="rangeval" id="vinv">8</span> yrs</label><input type="range" min="2" max="20" value="8" id="vintage" oninput="document.getElementById('vinv').textContent=this.value;reflag()"></div>
+                  <div><label>Target finish</label><select id="finish"><option>Renovated</option><option>Classic</option><option>Both</option></select></div>
+                  <div><button class="btn" id="runbtn" onclick="runSearch()">Run comp search</button></div>
+                </div>
+              </div>
+            </div>
+            <div id="searchstate"></div>
+            <div class="compgrid" id="compgrid" style="display:none"></div>
+          </div>
+
+          <!-- summary -->
+          <div class="bd tabpane" data-pane="summary" style="display:none">
+            <div class="statwrap">
+              <div class="card" style="border:0">
+                <h4 style="margin-bottom:8px">Comp set summary — accepted comps only</h4>
+                <table id="stattable">
+                  <thead><tr><th>Statistic</th><th>Effective rent</th><th>$/sqft</th></tr></thead>
+                  <tbody></tbody>
+                </table>
+                <h4 style="margin:16px 0 8px">Accepted comps</h4>
+                <table id="acceptedlist"><thead><tr><th>Property</th><th>Finish</th><th>Eff. rent</th><th>$/sqft</th></tr></thead><tbody></tbody></table>
+                <button class="btn" style="margin-top:16px" onclick="toast('Exported to Excel — formatted to match Broadmoor L1 template (Rent Comps + Summary tabs). [dummy]')">Export to Excel template</button>
+                <button class="btn ghost" style="margin-top:16px" onclick="webTab('comps')">Back to comps</button>
+              </div>
+              <div>
+                <div class="premium">
+                  <div class="lab">Estimated rental premium · 2BR</div>
+                  <div class="big" id="prem-nom">$0</div>
+                  <div id="prem-sub" style="color:#9fb0c4;font-size:12px;margin-bottom:10px">per unit / month vs in-place $1,275</div>
+                  <div class="row"><span>Comp avg (effective)</span><b id="prem-avg">$0</b></div>
+                  <div class="row"><span>75th pct (high water)</span><b id="prem-p75">$0</b></div>
+                  <div class="row"><span>On $/sqft basis</span><b id="prem-psf">$0</b></div>
+                  <div class="row"><span>Comps in set</span><b id="prem-n">0</b></div>
+                </div>
+                <div class="note">This premium is the single number that flows into Josh's financial model. In production it would write to both the <b>Rent Comps</b> tab (one row per comp + photo) and the <b>Summary</b> tab (these stats).</div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ EXCEL COPILOT MODE ============ -->
+<div id="view-excel" class="hidden">
+  <div class="excelwrap">
+    <div class="xl-main">
+      <div class="xl-ribbon"><span class="name">Broadmoor_L1_Underwrite.xlsx</span><span class="chip">Home</span><span class="chip">Insert</span><span class="chip">Data</span><span class="chip" style="background:var(--accent)">Underwriter Copilot</span></div>
+      <div class="xl-formula"><span>fx</span><div class="cell">A1</div><span id="xl-fxval">Rent Comps</span></div>
+      <div class="xl-grid-scroll">
+        <table class="xl" id="xlgrid">
+          <thead>
+            <tr><th class="rownum"></th><th>A · Property</th><th>B · Finish</th><th>C · Dist</th><th>D · Yr</th><th>E · Ask rent</th><th>F · Concession</th><th>G · Eff rent</th><th>H · SqFt</th><th>I · $/sqft</th><th>J · Keep?</th></tr>
+          </thead>
+          <tbody id="xlbody">
+            <tr><td class="rownum">1</td><td colspan="10" style="color:#9aa5b3">Subject: Broadmoor 2BR — in-place $1,275 · 950 sqft · $1.34/sqft</td></tr>
+            <tr id="xlempty"><td class="rownum">2</td><td colspan="10" style="color:#c0392b">No comps yet — ask the Copilot to pull rental comparables →</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="xl-summary" id="xlsummary" style="display:none">
+        <h4>Summary tab (auto-written)</h4>
+        <table class="xl" style="width:auto"><tbody id="xlsumbody"></tbody></table>
+      </div>
+      <div class="xl-sheettabs"><button>Subject</button><button class="active">Rent Comps</button><button>Summary</button><button>Financial Model</button></div>
+    </div>
+
+    <div class="copilot">
+      <div class="cp-h"><span class="sparkle">✦</span> Underwriter Copilot</div>
+      <div class="cp-body" id="cpbody">
+        <div class="msg bot">Hi Josh — I can pull rental comps for the active deal and write them straight into the <b>Rent Comps</b> and <b>Summary</b> tabs. Try the suggestion below.</div>
+      </div>
+      <div class="cp-suggest">
+        <button onclick="cpAsk()">Pull renovated 2BR comps for Broadmoor within 3 miles, normalize concessions, and fill the sheet</button>
+      </div>
+      <div class="cp-input"><input id="cpinput" placeholder="Ask the copilot…" value="Pull renovated 2BR comps within 3 mi"><button onclick="cpAsk()">Send</button></div>
+    </div>
+  </div>
+  <div class="note">Same dummy data as the web-app view — rendered as an in-Excel sidebar that writes rows into the analyst's existing workbook instead of a standalone site.</div>
+</div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------- shared dummy data ---------- */
+const SUBJECT = {rent:1275, sqft:950};
+const COMPS = [
+  {id:1, name:"The Reserve at Red Mtn", dist:1.2, yr:1988, reno:"Renovated", conf:0.93, ask:1650, sqft:940, concession:{label:"1 mo free", type:"free"}},
+  {id:2, name:"Vista del Sol",          dist:0.8, yr:1991, reno:"Renovated", conf:0.88, ask:1725, sqft:980, concession:{label:"$500 off", type:"flat", amt:500}},
+  {id:3, name:"Park 52",                dist:1.9, yr:1986, reno:"Renovated", conf:0.81, ask:1610, sqft:930, concession:{label:"1 mo free", type:"free"}},
+  {id:4, name:"Sonoran Vista",          dist:2.4, yr:1983, reno:"Classic",   conf:0.90, ask:1375, sqft:960, concession:{label:"None", type:"none"}},
+  {id:5, name:"Mesa Verde",             dist:3.1, yr:1979, reno:"Classic",   conf:0.86, ask:1300, sqft:900, concession:{label:"None", type:"none"}},
+  {id:6, name:"The Place at Eastline",  dist:4.2, yr:2001, reno:"Renovated", conf:0.79, ask:1895, sqft:1020,concession:{label:"1 mo free", type:"free"}},
+];
+const SUBJ_YR = 1985;
+
+function effRent(c){
+  if(c.concession.type==="free") return c.ask*11/12;
+  if(c.concession.type==="flat") return c.ask - c.concession.amt/12;
+  return c.ask;
+}
+COMPS.forEach(c=>{ c.eff=Math.round(effRent(c)); c.psf=+(c.eff/c.sqft).toFixed(2);
+  // default acceptance: renovated + within default ±8yr vintage
+  c.accepted = (c.reno==="Renovated") && Math.abs(c.yr-SUBJ_YR)<=8;
+});
+
+function vintageFlag(c){
+  const tol = +document.getElementById('vintage').value;
+  return Math.abs(c.yr-SUBJ_YR) > tol ? `Vintage ${c.yr} — ${Math.abs(c.yr-SUBJ_YR)} yrs ${c.yr>SUBJ_YR?'newer':'older'} than subject (outside ±${tol})` : null;
+}
+
+/* ---------- mode toggle ---------- */
+function setMode(m){
+  document.getElementById('view-web').classList.toggle('hidden', m!=='web');
+  document.getElementById('view-excel').classList.toggle('hidden', m!=='excel');
+  document.getElementById('mode-web').classList.toggle('active', m==='web');
+  document.getElementById('mode-excel').classList.toggle('active', m==='excel');
+}
+
+/* ---------- web app routing ---------- */
+function setNavActive(id){
+  document.querySelectorAll('.sidenav .nav-item').forEach(n=>n.classList.remove('active'));
+  const el=document.getElementById(id); if(el) el.classList.add('active');
+}
+function showDealDOM(){
+  document.getElementById('web-dashboard').style.display='none';
+  document.getElementById('web-deal').style.display='block';
+  document.getElementById('nav-deal').style.display='flex';
+  setNavActive('nav-deal');
+}
+function showTab(t){ // low-level: just swap tab + pane, no routing side-effects
+  document.querySelectorAll('#web-deal .tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));
+  document.querySelectorAll('#web-deal .tabpane').forEach(p=>p.style.display=(p.dataset.pane===t?'block':'none'));
+  if(t==='summary') renderSummary();
+}
+function openDeal(){ showDealDOM(); showTab('comps'); } // entering a deal always lands on Rent Comps
+function startV1(){ openDeal(); }
+function webTab(t){ showDealDOM(); showTab(t); } // tab clicks (also recover if somehow on dashboard)
+function goDashboard(){
+  document.getElementById('web-deal').style.display='none';
+  document.getElementById('web-dashboard').style.display='block';
+  document.getElementById('nav-deal').style.display='none';
+  setNavActive('nav-deals');
+}
+/* alias kept so any older handler still routes correctly */
+function backToDash(){goDashboard();}
+function syncSubject(){
+  SUBJECT.rent = +document.getElementById('subjrent').value || 0;
+  SUBJECT.sqft = +document.getElementById('subjsqft').value || 1;
+  const sp = document.querySelector('#web-deal .tabpane[data-pane="summary"]');
+  if(sp && sp.style.display!=='none') renderSummary();
+}
+
+function runSearch(){
+  const btn=document.getElementById('runbtn'); btn.disabled=true;
+  const ss=document.getElementById('searchstate'); document.getElementById('compgrid').style.display='none';
+  const steps=["Searching apartments.com within radius…","Reading listing pages &amp; floor plans…","Classifying renovation from photos…","Normalizing advertised concessions…","Capturing point-in-time photo snapshots…"];
+  ss.innerHTML='<div class="searching"><div class="spin"></div><div id="curstep">'+steps[0]+'</div></div><div id="steplog"></div>';
+  let i=0; const log=document.getElementById('steplog');
+  const iv=setInterval(()=>{
+    log.innerHTML += '<div class="stepline done">✓ '+steps[i]+'</div>';
+    i++;
+    if(i<steps.length){document.getElementById('curstep').innerHTML=steps[i];}
+    else{clearInterval(iv); ss.innerHTML=''; btn.disabled=false; renderComps();}
+  },520);
+}
+function renderComps(){
+  const g=document.getElementById('compgrid'); g.style.display='grid'; g.innerHTML='';
+  COMPS.forEach(c=>{
+    const flag=vintageFlag(c);
+    const tile = c.reno==="Renovated"?'reno':'classic';
+    g.insertAdjacentHTML('beforeend', `
+      <div class="comp ${c.accepted?'accepted':'rejected'}" id="comp-${c.id}">
+        <div class="photo ${c.reno==='Renovated'?'reno':''}" style="${c.reno!=='Renovated'?'background:linear-gradient(135deg,#efe6d2,#e0d2b3)':''}">
+          ${photoSVG()}
+          <span class="ph-badge badge ${c.reno==='Renovated'?'reno':'classic'}">${c.reno}</span>
+          <span class="ph-conf">${Math.round(c.conf*100)}% conf</span>
+        </div>
+        <div class="body">
+          <div class="nm">${c.name}</div>
+          <div class="sub">${c.dist} mi · built ${c.yr}</div>
+          <div class="grid2">
+            <div><span>Asking</span><b>$${c.ask.toLocaleString()}</b></div>
+            <div><span>Concession</span><b>${c.concession.label}</b></div>
+            <div><span>Eff. rent</span><b>$${c.eff.toLocaleString()}</b></div>
+            <div><span>$/sqft</span><b>$${c.psf}</b></div>
+          </div>
+          ${flag?`<div class="flag">⚠ ${flag}</div>`:''}
+          <div class="acts">
+            <button class="acc ${c.accepted?'on':''}" onclick="setAcc(${c.id},true)">Accept</button>
+            <button class="rej ${!c.accepted?'on':''}" onclick="setAcc(${c.id},false)">Reject</button>
+          </div>
+          <a class="src" href="#" onclick="return false">source: apartments.com/listing/${c.id} · snapshot saved</a>
+        </div>
+      </div>`);
+  });
+  updateAccCount();
+}
+function reflag(){ if(document.getElementById('compgrid').style.display!=='none') renderComps(); }
+function setAcc(id,val){COMPS.find(c=>c.id===id).accepted=val; renderComps();}
+function updateAccCount(){const n=COMPS.filter(c=>c.accepted).length;
+  document.getElementById('acc-count').textContent='('+n+')';}
+
+function percentile(arr,p){ if(!arr.length) return 0; const s=[...arr].sort((a,b)=>a-b);
+  const idx=(s.length-1)*p; const lo=Math.floor(idx),hi=Math.ceil(idx);
+  return s[lo]+(s[hi]-s[lo])*(idx-lo); }
+function stats(arr){ if(!arr.length) return null; const avg=arr.reduce((a,b)=>a+b,0)/arr.length;
+  return {min:Math.min(...arr),p25:percentile(arr,.25),p75:percentile(arr,.75),max:Math.max(...arr),avg}; }
+
+function renderSummary(){
+  const acc=COMPS.filter(c=>c.accepted);
+  const rent=stats(acc.map(c=>c.eff)), psf=stats(acc.map(c=>c.psf));
+  const tb=document.querySelector('#stattable tbody'); tb.innerHTML='';
+  const fmt$=v=>'$'+Math.round(v).toLocaleString(), fmtP=v=>'$'+v.toFixed(2);
+  if(rent){
+    [['Minimum','min'],['25th percentile','p25'],['Average','avg'],['75th percentile','p75'],['Maximum','max']].forEach(([lab,k])=>{
+      tb.insertAdjacentHTML('beforeend',`<tr><td>${lab}</td><td>${fmt$(rent[k])}</td><td>${fmtP(psf[k])}</td></tr>`);
+    });
+    tb.insertAdjacentHTML('beforeend',`<tr style="font-weight:700"><td>Subject (in-place)</td><td>$${SUBJECT.rent.toLocaleString()}</td><td>$${(SUBJECT.rent/SUBJECT.sqft).toFixed(2)}</td></tr>`);
+  } else { tb.innerHTML='<tr><td colspan="3" style="color:var(--bad)">No comps accepted — accept comps to compute stats.</td></tr>'; }
+
+  const al=document.querySelector('#acceptedlist tbody'); al.innerHTML='';
+  acc.forEach(c=>al.insertAdjacentHTML('beforeend',`<tr><td>${c.name}</td><td><span class="badge ${c.reno==='Renovated'?'reno':'classic'}">${c.reno}</span></td><td>$${c.eff.toLocaleString()}</td><td>$${c.psf}</td></tr>`));
+
+  // premium card
+  if(rent){
+    const premAvg=rent.avg-SUBJECT.rent, premP75=rent.p75-SUBJECT.rent;
+    const premPsf=(psf.avg-(SUBJECT.rent/SUBJECT.sqft))*SUBJECT.sqft;
+    document.getElementById('prem-nom').textContent='+$'+Math.round(premAvg).toLocaleString();
+    document.getElementById('prem-avg').textContent=fmt$(rent.avg);
+    document.getElementById('prem-p75').textContent='+$'+Math.round(premP75).toLocaleString();
+    document.getElementById('prem-psf').textContent='+$'+Math.round(premPsf).toLocaleString();
+    document.getElementById('prem-n').textContent=acc.length;
+    document.getElementById('prem-sub').textContent='per unit / month vs in-place $'+SUBJECT.rent.toLocaleString();
+  } else {
+    ['prem-nom','prem-avg','prem-p75','prem-psf'].forEach(id=>document.getElementById(id).textContent='$0');
+    document.getElementById('prem-n').textContent='0';
+  }
+}
+
+function photoSVG(){return '<svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#5a6b7d" stroke-width="1.4"><rect x="3" y="4" width="18" height="14" rx="2"/><circle cx="8" cy="9" r="1.6"/><path d="M3 15l5-4 4 3 3-2 6 5"/></svg>';}
+
+/* ---------- excel copilot ---------- */
+function cpAsk(){
+  const inp=document.getElementById('cpinput'); const body=document.getElementById('cpbody');
+  body.insertAdjacentHTML('beforeend',`<div class="msg user">${inp.value||'Pull renovated 2BR comps within 3 mi'}</div>`);
+  const bot=document.createElement('div'); bot.className='msg bot';
+  bot.innerHTML='<div>Working on it…</div><div id="cpsteps"></div>'; body.appendChild(bot); body.scrollTop=body.scrollHeight;
+  const steps=["Searched apartments.com (3 mi radius)","Found 6 candidate properties","Classified renovation from listing photos","Normalized concessions to effective rent","Wrote 6 rows to Rent Comps tab","Computed stats on Summary tab"];
+  let i=0; const sd=bot.querySelector('#cpsteps');
+  const empty=document.getElementById('xlempty'); if(empty) empty.remove();
+  const iv=setInterval(()=>{
+    sd.insertAdjacentHTML('beforeend',`<div class="step done">✓ ${steps[i]}</div>`);
+    if(i===3) writeXLRows();
+    if(i===5) writeXLSummary();
+    body.scrollTop=body.scrollHeight; i++;
+    if(i>=steps.length){clearInterval(iv);
+      bot.insertAdjacentHTML('beforeend','<div style="margin-top:6px">Done. 6 comps added (4 renovated, within vintage tolerance). Estimated 2BR premium <b>+$'+premiumNominal()+'</b>/mo vs in-place. Review the <b>Keep?</b> column to curate.</div>');
+      body.scrollTop=body.scrollHeight;}
+  },650);
+}
+function premiumNominal(){const acc=COMPS.filter(c=>c.accepted);const avg=acc.reduce((a,c)=>a+c.eff,0)/acc.length;return Math.round(avg-SUBJECT.rent).toLocaleString();}
+function writeXLRows(){
+  const tb=document.getElementById('xlbody'); let r=2;
+  COMPS.forEach(c=>{
+    r++;
+    tb.insertAdjacentHTML('beforeend',`<tr class="in">
+      <td class="rownum">${r}</td>
+      <td>${c.name}</td>
+      <td class="${c.reno==='Renovated'?'reno-c':'classic-c'}">${c.reno}</td>
+      <td class="num">${c.dist}</td><td class="num">${c.yr}</td>
+      <td class="num">$${c.ask.toLocaleString()}</td><td>${c.concession.label}</td>
+      <td class="num">$${c.eff.toLocaleString()}</td><td class="num">${c.sqft}</td><td class="num">$${c.psf}</td>
+      <td style="text-align:center">${c.accepted?'✓':'—'}</td></tr>`);
+  });
+}
+function writeXLSummary(){
+  const acc=COMPS.filter(c=>c.accepted);
+  const rent=stats(acc.map(c=>c.eff)), psf=stats(acc.map(c=>c.psf));
+  document.getElementById('xlsummary').style.display='block';
+  const b=document.getElementById('xlsumbody');
+  const f=v=>'$'+Math.round(v).toLocaleString();
+  b.innerHTML=`
+    <tr><td>Comps (accepted)</td><td class="num">${acc.length}</td></tr>
+    <tr><td>Avg effective rent</td><td class="num">${f(rent.avg)}</td></tr>
+    <tr><td>75th percentile</td><td class="num">${f(rent.p75)}</td></tr>
+    <tr><td>Subject in-place</td><td class="num">$1,275</td></tr>
+    <tr style="font-weight:700;color:var(--excel)"><td>Rental premium (avg)</td><td class="num">+${f(rent.avg-SUBJECT.rent)}</td></tr>`;
+}
+
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),3200);}
+</script>
+</body>
+</html>
